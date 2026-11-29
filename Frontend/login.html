@@ -1,77 +1,49 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>FinTrack | Sign In</title>
-
     <link rel="stylesheet" href="auth.css">
 </head>
-
 <body>
-
 <div class="auth-wrapper">
-
-    <!-- LEFT BRAND PANEL -->
     <div class="brand-panel">
-
         <div class="brand">
-
             <div class="brand-icon">F</div>
-
             <div>
                 <div class="brand-name">FinTrack</div>
                 <div class="brand-tag">SMART FINANCE</div>
             </div>
-
         </div>
-
         <div class="brand-content">
-
             <div class="eyebrow">FINANCIAL CLARITY</div>
-
             <h1>
                 Your money.<br>
                 Your decisions.<br>
                 Your future.
             </h1>
-
             <p>
                 Take control of your financial journey.
                 Track your income, understand your spending,
                 and build smarter money habits.
             </p>
-
         </div>
-
         <div class="brand-footer">
             Smart money management starts here.
         </div>
-
     </div>
 
-
-    <!-- RIGHT LOGIN FORM -->
     <div class="form-panel">
-
         <div class="eyebrow">WELCOME BACK</div>
-
         <h2>Sign in to FinTrack</h2>
-
         <p class="form-subtitle">
             Your financial overview is just one step away.
         </p>
 
-
         <form id="loginForm">
-
-            <!-- EMAIL -->
             <div class="form-group">
-
                 <label for="email">Email Address</label>
-
                 <input
                     type="email"
                     id="email"
@@ -79,17 +51,11 @@
                     autocomplete="username"
                     required
                 >
-
             </div>
 
-
-            <!-- PASSWORD -->
             <div class="form-group">
-
                 <label for="password">Password</label>
-
                 <div class="password-wrapper">
-
                     <input
                         type="password"
                         id="password"
@@ -97,160 +63,117 @@
                         autocomplete="current-password"
                         required
                     >
-
                     <button
                         type="button"
                         class="toggle-password"
                         onclick="togglePassword('password', this)"
-                    >
-                        Show
-                    </button>
-
+                    >Show</button>
                 </div>
-
             </div>
 
-
-            <!-- LOGIN BUTTON -->
             <button
                 type="submit"
                 class="auth-button"
                 id="loginBtn"
-            >
-                Sign In →
-            </button>
+            >Sign In →</button>
 
-
-            <!-- MESSAGE -->
             <div
                 id="message"
                 class="auth-message"
                 role="status"
                 aria-live="polite"
             ></div>
-
         </form>
 
-
-        <!-- REGISTER LINK -->
         <div class="auth-switch">
-
             New to FinTrack?
-
             <a href="register.html">Create Account</a>
-
         </div>
-
     </div>
-
 </div>
 
-
 <script>
+"use strict";
 
-// SHOW / HIDE PASSWORD
+// Show / hide password
 function togglePassword(id, button) {
-
     const input = document.getElementById(id);
 
-    if (input.type === "password") {
+    if (!input || !button) return;
 
-        input.type = "text";
-        button.textContent = "Hide";
-
-    } else {
-
-        input.type = "password";
-        button.textContent = "Show";
-
-    }
-
+    const isPassword = input.type === "password";
+    input.type = isPassword ? "text" : "password";
+    button.textContent = isPassword ? "Hide" : "Show";
 }
 
+// Login form
+const loginForm = document.getElementById("loginForm");
 
-// LOGIN FORM
-document.getElementById("loginForm")
-.addEventListener("submit", async function(e) {
-console.log("LOGIN FORM SUBMITTED");
-    e.preventDefault();
- alert("Login JavaScript is working!");
-});
+loginForm.addEventListener("submit", async function (event) {
+    // Prevent the browser's default form refresh.
+    event.preventDefault();
+
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
-
     const message = document.getElementById("message");
     const button = document.getElementById("loginBtn");
 
+    if (!email || !password) {
+        message.style.color = "#dc4c4c";
+        message.textContent = "Please enter your email and password.";
+        return;
+    }
+
     button.disabled = true;
     button.textContent = "Signing In...";
-
     message.textContent = "";
     message.style.color = "#dc4c4c";
 
     try {
-
-        // SEND LOGIN REQUEST TO FLASK BACKEND
         const response = await fetch("/api/login", {
-
             method: "POST",
-
-            credentials: "include",
-
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 email: email,
                 password: password
             })
-
         });
 
+        const responseText = await response.text();
+        let data = {};
 
-        // READ SERVER RESPONSE
-        const data = await response.json();
-
-
-        // SUCCESS
-        if (response.ok) {
-
-            message.style.color = "#16865d";
-            message.textContent = "Welcome back! Redirecting...";
-
-            window.location.href = "index.html";
-
-            return;
-
+        try {
+            data = responseText ? JSON.parse(responseText) : {};
+        } catch (parseError) {
+            throw new Error("The server returned an invalid response. Please try again.");
         }
 
+        if (!response.ok) {
+            message.textContent =
+                data.message || "Unable to sign in. Please check your details.";
+            return;
+        }
 
-        // LOGIN FAILED
-        message.style.color = "#dc4c4c";
+        message.style.color = "#16865d";
+        message.textContent = "Welcome back! Redirecting...";
 
-        message.textContent =
-            data.message || "Invalid email or password";
-
+        window.location.assign("index.html");
 
     } catch (error) {
-
-        console.error("Login Error:", error);
-
+        console.error("Login error:", error);
         message.style.color = "#dc4c4c";
-
         message.textContent =
-            "Server connection failed. Please try again.";
-
+            error.message || "Server connection failed. Please try again.";
+    } finally {
+        button.disabled = false;
+        if (!message.textContent.startsWith("Welcome back!")) {
+            button.textContent = "Sign In →";
+        }
     }
-
-
-    // RESTORE LOGIN BUTTON
-    button.disabled = false;
-    button.textContent = "Sign In →";
-
-
-
+});
 </script>
-
 </body>
 </html>
