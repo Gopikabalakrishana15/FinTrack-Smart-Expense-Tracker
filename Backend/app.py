@@ -1,55 +1,104 @@
 
-from flask import Flask, jsonify, request, session
-from flask_cors import CORS
-from db import get_db_connection
-from datetime import datetime, date
+import os
 import re
 import math
-from werkzeug.security import generate_password_hash, check_password_hash
+from pathlib import Path
+from datetime import datetime, date
+
+from flask import (
+    Flask,
+    jsonify,
+    request,
+    session,
+    send_from_directory
+)
+from flask_cors import CORS
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
 from dotenv import load_dotenv
-import os
+
+from db import get_db_connection
+
 
 # ==========================================
-# LOAD ENVIRONMENT VARIABLES
+# PROJECT PATHS AND ENVIRONMENT
 # ==========================================
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+FRONTEND_DIR = BASE_DIR.parent / "Frontend"
 
-app = Flask(__name__)
+load_dotenv(BASE_DIR / ".env")
+
+if not FRONTEND_DIR.is_dir():
+    raise RuntimeError(
+        f"Frontend folder not found: {FRONTEND_DIR}"
+    )
+
+
+# ==========================================
+# FLASK APPLICATION
+# ==========================================
+
+app = Flask(
+    __name__,
+    static_folder=str(FRONTEND_DIR),
+    static_url_path=""
+)
 
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
 
 if not app.secret_key:
-    raise RuntimeError("FLASK_SECRET_KEY is missing from .env file")
+    raise RuntimeError(
+        "FLASK_SECRET_KEY is missing from Backend/.env"
+    )
 
 
 # ==========================================
 # SESSION CONFIGURATION
 # ==========================================
 
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = False
+cookie_secure = (
+    os.getenv("COOKIE_SECURE", "false").lower()
+    in ("true", "1", "yes")
+)
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=cookie_secure
+)
 
 
 # ==========================================
 # CORS CONFIGURATION
 # ==========================================
 
+local_origins = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "http://127.0.0.1:5501",
+    "http://localhost:5501",
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173"
+]
+
+extra_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+allowed_origins = local_origins + extra_origins
+
 CORS(
     app,
     resources={
         r"/api/*": {
-            "origins": [
-                "http://127.0.0.1:5500",
-                "http://localhost:5500",
-                "http://127.0.0.1:5501",
-                "http://localhost:5501",
-                "http://127.0.0.1:3000",
-                "http://localhost:3000",
-                "http://127.0.0.1:5173",
-                "http://localhost:5173"
-            ]
+            "origins": allowed_origins
         }
     },
     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -59,7 +108,7 @@ CORS(
 
 
 # ==========================================
-# DATE FORMATTING FUNCTION
+# DATE FORMATTING
 # ==========================================
 
 def format_date(date_value):
@@ -99,11 +148,13 @@ def format_date(date_value):
         except ValueError:
             continue
 
-    raise ValueError("Unsupported date format: " + date_value)
+    raise ValueError(
+        "Unsupported date format: " + date_value
+    )
 
 
 # ==========================================
-# TRANSACTION VALIDATION FUNCTION
+# TRANSACTION VALIDATION
 # ==========================================
 
 def validate_transaction_data(data):
@@ -112,26 +163,49 @@ def validate_transaction_data(data):
         raise ValueError("Invalid request data")
 
     required_fields = [
-        "title", "amount", "category", "type", "date"
+        "title",
+        "amount",
+        "category",
+        "type",
+        "date"
     ]
 
     if any(field not in data for field in required_fields):
-        raise ValueError("All transaction fields are required")
+        raise ValueError(
+            "All transaction fields are required"
+        )
 
     title = str(data["title"]).strip()
     category = str(data["category"]).strip()
     transaction_type = str(data["type"]).strip().lower()
 
     if not title or not category:
-        raise ValueError("Title and category cannot be empty")
+        raise ValueError(
+            "Title and category cannot be empty"
+        )
+
+    if len(title) > 100:
+        raise ValueError(
+            "Title must not exceed 100 characters"
+        )
+
+    if len(category) > 50:
+        raise ValueError(
+            "Category must not exceed 50 characters"
+        )
 
     try:
         amount = float(data["amount"])
+
     except (TypeError, ValueError):
-        raise ValueError("Amount must be a valid number")
+        raise ValueError(
+            "Amount must be a valid number"
+        )
 
     if not math.isfinite(amount) or amount <= 0:
-        raise ValueError("Amount must be greater than zero")
+        raise ValueError(
+            "Amount must be greater than zero"
+        )
 
     if transaction_type not in ["income", "expense"]:
         raise ValueError(
@@ -140,16 +214,26 @@ def validate_transaction_data(data):
 
     transaction_date = format_date(data["date"])
 
-    return title, amount, category, transaction_type, transaction_date
+    return (
+        title,
+        amount,
+        category,
+        transaction_type,
+        transaction_date
+    )
 
 
 # ==========================================
-# HOME API
+# HOME PAGE
 # ==========================================
 
 @app.route("/")
 def home():
-    return "FinTrack Python Backend is running!"
+
+    return send_from_directory(
+        FRONTEND_DIR,
+        "login.html"
+    )
 
 
 # ==========================================
@@ -163,7 +247,7 @@ def hello():
         "message": "Hello from Python Flask!",
         "project": "Smart Expense Tracker",
         "status": "success"
-    })
+    }), 200
 
 
 # ==========================================
@@ -189,6 +273,11 @@ def register():
             "message": "Invalid name or email"
         }), 400
 
+    if not isinstance(password, str):
+        return jsonify({
+            "message": "Invalid password"
+        }), 400
+
     name = name.strip()
     email = email.strip().lower()
 
@@ -198,13 +287,14 @@ def register():
         }), 400
 
     if not email or not re.match(
-        r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email
+        r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+        email
     ):
         return jsonify({
             "message": "Please enter a valid email address"
         }), 400
 
-    if not isinstance(password, str) or len(password) < 8:
+    if len(password) < 8:
         return jsonify({
             "message": "Password must contain at least 8 characters"
         }), 400
@@ -213,6 +303,7 @@ def register():
     cursor = None
 
     try:
+
         connection = get_db_connection()
         cursor = connection.cursor()
 
@@ -231,11 +322,16 @@ def register():
         password_hash = generate_password_hash(password)
 
         query = """
-            INSERT INTO users (name, email, password_hash)
+            INSERT INTO users
+            (name, email, password_hash)
             VALUES (%s, %s, %s)
         """
 
-        cursor.execute(query, (name, email, password_hash))
+        cursor.execute(
+            query,
+            (name, email, password_hash)
+        )
+
         connection.commit()
 
         return jsonify({
@@ -243,9 +339,9 @@ def register():
             "user_id": cursor.lastrowid
         }), 201
 
-    except Exception as e:
+    except Exception as error:
 
-        print("REGISTER ERROR:", e)
+        print("REGISTER ERROR:", repr(error))
 
         if connection:
             connection.rollback()
@@ -296,8 +392,12 @@ def login():
     cursor = None
 
     try:
+
         connection = get_db_connection()
-        cursor = connection.cursor(dictionary=True)
+
+        cursor = connection.cursor(
+            dictionary=True
+        )
 
         cursor.execute(
             """
@@ -311,7 +411,8 @@ def login():
         user = cursor.fetchone()
 
         if not user or not check_password_hash(
-            user["password_hash"], password
+            user["password_hash"],
+            password
         ):
             return jsonify({
                 "message": "Invalid email or password"
@@ -332,9 +433,9 @@ def login():
             }
         }), 200
 
-    except Exception as e:
+    except Exception as error:
 
-        print("LOGIN ERROR:", e)
+        print("LOGIN ERROR:", repr(error))
 
         return jsonify({
             "message": "Login failed. Please try again."
@@ -357,7 +458,6 @@ def login():
 def check_session():
 
     if "user_id" not in session:
-
         return jsonify({
             "logged_in": False,
             "message": "User not logged in"
@@ -403,10 +503,14 @@ def get_transactions():
     cursor = None
 
     try:
+
         user_id = session["user_id"]
 
         connection = get_db_connection()
-        cursor = connection.cursor(dictionary=True)
+
+        cursor = connection.cursor(
+            dictionary=True
+        )
 
         cursor.execute(
             """
@@ -422,9 +526,9 @@ def get_transactions():
 
         return jsonify(transactions), 200
 
-    except Exception as e:
+    except Exception as error:
 
-        print("GET ERROR:", e)
+        print("GET TRANSACTIONS ERROR:", repr(error))
 
         return jsonify({
             "message": "Unable to fetch transactions"
@@ -440,7 +544,7 @@ def get_transactions():
 
 
 # ==========================================
-# ADD TRANSACTION API
+# ADD TRANSACTION
 # ==========================================
 
 @app.route("/api/transactions", methods=["POST"])
@@ -457,9 +561,14 @@ def add_transaction():
     cursor = None
 
     try:
-        title, amount, category, transaction_type, transaction_date = (
-            validate_transaction_data(data)
-        )
+
+        (
+            title,
+            amount,
+            category,
+            transaction_type,
+            transaction_date
+        ) = validate_transaction_data(data)
 
         user_id = session["user_id"]
 
@@ -482,6 +591,7 @@ def add_transaction():
         )
 
         cursor.execute(query, values)
+
         connection.commit()
 
         return jsonify({
@@ -489,15 +599,15 @@ def add_transaction():
             "id": cursor.lastrowid
         }), 201
 
-    except ValueError as e:
+    except ValueError as error:
 
         return jsonify({
-            "message": str(e)
+            "message": str(error)
         }), 400
 
-    except Exception as e:
+    except Exception as error:
 
-        print("POST ERROR:", e)
+        print("ADD TRANSACTION ERROR:", repr(error))
 
         if connection:
             connection.rollback()
@@ -516,7 +626,7 @@ def add_transaction():
 
 
 # ==========================================
-# DELETE OWN TRANSACTION API
+# DELETE TRANSACTION
 # ==========================================
 
 @app.route(
@@ -534,6 +644,7 @@ def delete_transaction(transaction_id):
     cursor = None
 
     try:
+
         user_id = session["user_id"]
 
         connection = get_db_connection()
@@ -558,9 +669,9 @@ def delete_transaction(transaction_id):
             "message": "Transaction deleted successfully!"
         }), 200
 
-    except Exception as e:
+    except Exception as error:
 
-        print("DELETE ERROR:", e)
+        print("DELETE TRANSACTION ERROR:", repr(error))
 
         if connection:
             connection.rollback()
@@ -579,7 +690,7 @@ def delete_transaction(transaction_id):
 
 
 # ==========================================
-# UPDATE OWN TRANSACTION API
+# UPDATE TRANSACTION
 # ==========================================
 
 @app.route(
@@ -599,16 +710,20 @@ def update_transaction(transaction_id):
     cursor = None
 
     try:
-        title, amount, category, transaction_type, transaction_date = (
-            validate_transaction_data(data)
-        )
+
+        (
+            title,
+            amount,
+            category,
+            transaction_type,
+            transaction_date
+        ) = validate_transaction_data(data)
 
         user_id = session["user_id"]
 
         connection = get_db_connection()
         cursor = connection.cursor()
 
-        # Check transaction ownership
         cursor.execute(
             """
             SELECT id
@@ -646,21 +761,22 @@ def update_transaction(transaction_id):
         )
 
         cursor.execute(query, values)
+
         connection.commit()
 
         return jsonify({
             "message": "Transaction updated successfully!"
         }), 200
 
-    except ValueError as e:
+    except ValueError as error:
 
         return jsonify({
-            "message": str(e)
+            "message": str(error)
         }), 400
 
-    except Exception as e:
+    except Exception as error:
 
-        print("UPDATE ERROR:", repr(e))
+        print("UPDATE TRANSACTION ERROR:", repr(error))
 
         if connection:
             connection.rollback()
@@ -679,12 +795,13 @@ def update_transaction(transaction_id):
 
 
 # ==========================================
-# RUN FLASK SERVER
+# RUN APPLICATION LOCALLY
 # ==========================================
 
 if __name__ == "__main__":
 
     app.run(
-        debug=True,
-        port=5000
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "5000")),
+        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true"
     )

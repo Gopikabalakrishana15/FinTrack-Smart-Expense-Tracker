@@ -3,7 +3,8 @@
 // FINTRACK - API CONFIGURATION
 // ========================================
 
-const API_URL = "http://127.0.0.1:5000/api/transactions";
+// Flask serves the frontend and backend on the same domain.
+const API_URL = "/api/transactions";
 
 const form = document.getElementById("expenseForm");
 const transactionList = document.getElementById("transactionList");
@@ -25,6 +26,7 @@ let transactions = [];
 let editingTransactionId = null;
 let dashboardTransactions = [];
 let monthlyBudget = 0;
+let expenseTrendChart = null;
 
 
 // ========================================
@@ -32,15 +34,23 @@ let monthlyBudget = 0;
 // ========================================
 
 function formatCurrency(amount) {
+
     const currency =
         localStorage.getItem("fintrack_currency") || "INR";
 
-    return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: currency,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    }).format(Number(amount) || 0);
+    try {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: currency,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(Number(amount) || 0);
+
+    } catch (error) {
+        console.error("Currency formatting error:", error);
+
+        return "₹" + (Number(amount) || 0).toFixed(2);
+    }
 }
 
 
@@ -49,14 +59,13 @@ function formatCurrency(amount) {
 // ========================================
 
 async function checkLogin() {
+
     try {
-        const response = await fetch(
-            "http://127.0.0.1:5000/api/check-session",
-            {
-                method: "GET",
-                credentials: "include"
-            }
-        );
+
+        const response = await fetch("/api/check-session", {
+            method: "GET",
+            credentials: "same-origin"
+        });
 
         if (!response.ok) {
             window.location.href = "login.html";
@@ -72,6 +81,8 @@ async function checkLogin() {
 
         const user = data.user;
 
+        // Welcome heading
+
         const welcomeHeading =
             document.getElementById("welcomeHeading");
 
@@ -80,7 +91,11 @@ async function checkLogin() {
                 `Welcome back, ${user.name}! 👋`;
         }
 
+        // Current date
+
         displayCurrentDate();
+
+        // Topbar profile
 
         const topbarUserName =
             document.getElementById("topbarUserName");
@@ -96,6 +111,8 @@ async function checkLogin() {
             topAvatar.textContent =
                 user.name.charAt(0).toUpperCase();
         }
+
+        // Profile section
 
         const profileName =
             document.getElementById("profileName");
@@ -118,6 +135,8 @@ async function checkLogin() {
             profileAvatar.textContent =
                 user.name.charAt(0).toUpperCase();
         }
+
+        // Settings section
 
         const settingsName =
             document.getElementById("settingsName");
@@ -144,9 +163,11 @@ async function checkLogin() {
         return true;
 
     } catch (error) {
+
         console.error("Session check failed:", error);
 
         window.location.href = "login.html";
+
         return false;
     }
 }
@@ -157,10 +178,12 @@ async function checkLogin() {
 // ========================================
 
 function displayCurrentDate() {
+
     const dateElement =
         document.getElementById("dashboardDate");
 
     if (dateElement) {
+
         const today = new Date();
 
         dateElement.textContent =
@@ -179,39 +202,62 @@ function displayCurrentDate() {
 // ========================================
 
 function getTodayDate() {
+
     const today = new Date();
 
     const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const day = String(today.getDate()).padStart(2, "0");
+
+    const month = String(
+        today.getMonth() + 1
+    ).padStart(2, "0");
+
+    const day = String(
+        today.getDate()
+    ).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
 }
 
 
 // ========================================
-// LOAD TRANSACTIONS FROM MYSQL
+// LOAD TRANSACTIONS FROM FLASK API
 // ========================================
 
 async function loadTransactions() {
+
     try {
+
         const response = await fetch(API_URL, {
             method: "GET",
-            credentials: "include"
+            credentials: "same-origin"
         });
+
+        if (response.status === 401) {
+            window.location.href = "login.html";
+            return;
+        }
 
         if (!response.ok) {
             throw new Error("Failed to fetch transactions");
         }
 
-        transactions = await response.json();
+        const data = await response.json();
+
+        if (!Array.isArray(data)) {
+            throw new Error("Invalid transaction response");
+        }
+
+        transactions = data;
 
         displayTransactions();
 
     } catch (error) {
+
         console.error("Database connection error:", error);
 
-        alert("Unable to load transactions. Check your Flask server.");
+        alert(
+            "Unable to load transactions. Please check your server connection."
+        );
     }
 }
 
@@ -221,6 +267,7 @@ async function loadTransactions() {
 // ========================================
 
 function saveBudget() {
+
     const budgetInput =
         document.getElementById("monthlyBudget");
 
@@ -230,6 +277,7 @@ function saveBudget() {
     if (!budgetInput || !monthFilter) return;
 
     const budgetValue = Number(budgetInput.value);
+
     const selectedMonth = monthFilter.value;
 
     if (!selectedMonth) {
@@ -255,14 +303,20 @@ function saveBudget() {
 
     updateBudgetPlanner();
 
-    alert("Budget saved successfully for " + selectedMonth + "!");
+    alert(
+        "Budget saved successfully for " +
+        selectedMonth +
+        "!"
+    );
 }
+
 
 // ========================================
 // RESTORE MONTH FILTER AFTER REFRESH
 // ========================================
 
 function initializeMonthFilter() {
+
     const monthFilter =
         document.getElementById("monthFilter");
 
@@ -277,7 +331,6 @@ function initializeMonthFilter() {
     const savedMonth =
         localStorage.getItem("fintrack_selected_month");
 
-    // Restore the previous month, or use the current month.
     const selectedMonth =
         savedMonth && /^\d{4}-\d{2}$/.test(savedMonth)
             ? savedMonth
@@ -285,7 +338,6 @@ function initializeMonthFilter() {
 
     monthFilter.value = selectedMonth;
 
-    // Save the default month if no previous selection exists.
     localStorage.setItem(
         "fintrack_selected_month",
         selectedMonth
@@ -293,7 +345,12 @@ function initializeMonthFilter() {
 }
 
 
+// ========================================
+// UPDATE BUDGET PLANNER
+// ========================================
+
 function updateBudgetPlanner() {
+
     const budgetTotalElement =
         document.getElementById("budgetTotal");
 
@@ -317,8 +374,11 @@ function updateBudgetPlanner() {
     let totalSpent = 0;
 
     dashboardTransactions.forEach(transaction => {
+
         if (transaction.type === "expense") {
-            totalSpent += Number(transaction.amount) || 0;
+
+            totalSpent +=
+                Number(transaction.amount) || 0;
         }
     });
 
@@ -331,40 +391,57 @@ function updateBudgetPlanner() {
     budgetTotalElement.textContent =
         formatCurrency(monthlyBudget);
 
-    budgetSpentElement.textContent =
-        formatCurrency(totalSpent);
+    if (budgetSpentElement) {
+        budgetSpentElement.textContent =
+            formatCurrency(totalSpent);
+    }
 
-    budgetRemainingElement.textContent =
-        formatCurrency(remaining);
+    if (budgetRemainingElement) {
+        budgetRemainingElement.textContent =
+            formatCurrency(remaining);
+    }
 
-    budgetPercentageElement.textContent =
-        percentage.toFixed(1) + "%";
+    if (budgetPercentageElement) {
+        budgetPercentageElement.textContent =
+            percentage.toFixed(1) + "%";
+    }
 
     if (budgetProgressFill) {
         budgetProgressFill.style.width =
             Math.min(percentage, 100) + "%";
     }
 
+    if (!budgetMessage) return;
+
     if (monthlyBudget <= 0) {
+
         budgetMessage.textContent =
             "Set a budget to start tracking your spending.";
-    }
-    else if (percentage >= 100) {
+
+    } else if (percentage >= 100) {
+
         budgetMessage.textContent =
             "⚠️ Budget exceeded! You have spent more than your monthly limit.";
-    }
-    else if (percentage >= 80) {
+
+    } else if (percentage >= 80) {
+
         budgetMessage.textContent =
             "⚠️ Warning! You have used 80% or more of your monthly budget.";
-    }
-    else {
+
+    } else {
+
         budgetMessage.textContent =
             "✨ Great! Your spending is within your monthly budget.";
     }
 }
 
 
+// ========================================
+// LOAD MONTHLY BUDGET
+// ========================================
+
 function loadMonthlyBudget() {
+
     const monthFilter =
         document.getElementById("monthFilter");
 
@@ -376,9 +453,13 @@ function loadMonthlyBudget() {
     const selectedMonth = monthFilter.value;
 
     if (!selectedMonth) {
+
         monthlyBudget = 0;
+
         budgetInput.value = "";
+
         updateBudgetPlanner();
+
         return;
     }
 
@@ -399,10 +480,11 @@ function loadMonthlyBudget() {
 
 
 // ========================================
-// UPDATE DASHBOARD
+// UPDATE DASHBOARD TOTALS
 // ========================================
 
 function updateDashboard() {
+
     const monthFilter =
         document.getElementById("monthFilter");
 
@@ -410,22 +492,24 @@ function updateDashboard() {
         monthFilter ? monthFilter.value : "";
 
     if (selectedMonth) {
-        dashboardTransactions = transactions.filter(transaction => {
-            const transactionDate = new Date(transaction.date);
 
-            if (isNaN(transactionDate.getTime())) {
-                return false;
+        dashboardTransactions = transactions.filter(
+            transaction => {
+
+                if (!transaction.date) return false;
+
+                // Extract YYYY-MM directly to avoid
+                // timezone-related date changes.
+
+                const transactionMonth =
+                    String(transaction.date).slice(0, 7);
+
+                return transactionMonth === selectedMonth;
             }
+        );
 
-            const year = transactionDate.getFullYear();
-
-            const month = String(
-                transactionDate.getMonth() + 1
-            ).padStart(2, "0");
-
-            return `${year}-${month}` === selectedMonth;
-        });
     } else {
+
         dashboardTransactions = [...transactions];
     }
 
@@ -433,11 +517,16 @@ function updateDashboard() {
     let totalExpense = 0;
 
     dashboardTransactions.forEach(transaction => {
-        const amount = Number(transaction.amount) || 0;
+
+        const amount =
+            Number(transaction.amount) || 0;
 
         if (transaction.type === "income") {
+
             totalIncome += amount;
+
         } else if (transaction.type === "expense") {
+
             totalExpense += amount;
         }
     });
@@ -458,8 +547,11 @@ function updateDashboard() {
     }
 
     updateFinancialInsights();
+
     updateExpenseTrendChart();
+
     updateCategoryAnalysis();
+
     updateBudgetPlanner();
 }
 
@@ -521,6 +613,7 @@ function getFilteredTransactions() {
 // ========================================
 
 function displayTransactions() {
+
     if (!transactionList) return;
 
     transactionList.innerHTML = "";
@@ -529,9 +622,12 @@ function displayTransactions() {
         getFilteredTransactions();
 
     if (filteredTransactions.length === 0) {
-        const emptyMessage = document.createElement("li");
 
-        emptyMessage.className = "empty-transactions";
+        const emptyMessage =
+            document.createElement("li");
+
+        emptyMessage.className =
+            "empty-transactions";
 
         emptyMessage.textContent =
             transactions.length === 0
@@ -541,6 +637,7 @@ function displayTransactions() {
         transactionList.appendChild(emptyMessage);
 
         updateDashboard();
+
         return;
     }
 
@@ -552,7 +649,7 @@ function displayTransactions() {
 
         const title = document.createElement("strong");
 
-        title.textContent = transaction.title;
+        title.textContent = transaction.title || "";
 
         const info = document.createElement("small");
 
@@ -560,7 +657,11 @@ function displayTransactions() {
             `${transaction.category} · ${transaction.type}`;
 
         details.appendChild(title);
-        details.appendChild(document.createElement("br"));
+
+        details.appendChild(
+            document.createElement("br")
+        );
+
         details.appendChild(info);
 
         const amount = document.createElement("strong");
@@ -571,23 +672,38 @@ function displayTransactions() {
         amount.textContent =
             `${sign} ${formatCurrency(transaction.amount)}`;
 
-        const editButton = document.createElement("button");
+        // EDIT BUTTON
+
+        const editButton =
+            document.createElement("button");
 
         editButton.textContent = "Edit";
+
         editButton.className = "edit-btn";
+
         editButton.dataset.id = transaction.id;
+
         editButton.type = "button";
 
-        const deleteButton = document.createElement("button");
+        // DELETE BUTTON
+
+        const deleteButton =
+            document.createElement("button");
 
         deleteButton.textContent = "Delete";
+
         deleteButton.className = "delete-btn";
+
         deleteButton.dataset.id = transaction.id;
+
         deleteButton.type = "button";
 
         li.appendChild(details);
+
         li.appendChild(amount);
+
         li.appendChild(editButton);
+
         li.appendChild(deleteButton);
 
         transactionList.appendChild(li);
@@ -597,28 +713,40 @@ function displayTransactions() {
 }
 
 
-// Search input event
+// ========================================
+// SEARCH INPUT EVENT
+// ========================================
 
 if (transactionSearch) {
+
     transactionSearch.addEventListener("input", function () {
+
         displayTransactions();
     });
 }
 
 
-// Transaction type filter event
+// ========================================
+// TRANSACTION TYPE FILTER EVENT
+// ========================================
 
 if (transactionTypeFilter) {
+
     transactionTypeFilter.addEventListener("change", function () {
+
         displayTransactions();
     });
 }
 
 
-// Category filter event
+// ========================================
+// CATEGORY FILTER EVENT
+// ========================================
 
 if (transactionCategoryFilter) {
+
     transactionCategoryFilter.addEventListener("change", function () {
+
         displayTransactions();
     });
 }
@@ -629,9 +757,11 @@ if (transactionCategoryFilter) {
 // ========================================
 
 if (transactionList) {
+
     transactionList.addEventListener("click", function(event) {
 
-        const button = event.target.closest(".edit-btn");
+        const button =
+            event.target.closest(".edit-btn");
 
         if (!button) return;
 
@@ -642,7 +772,9 @@ if (transactionList) {
         );
 
         if (!transaction) {
+
             alert("Transaction not found.");
+
             return;
         }
 
@@ -663,7 +795,8 @@ if (transactionList) {
         const submitButton =
             form.querySelector('button[type="submit"]');
 
-        submitButton.textContent = "Update Transaction";
+        submitButton.textContent =
+            "Update Transaction";
 
         form.scrollIntoView({
             behavior: "smooth",
@@ -678,6 +811,7 @@ if (transactionList) {
 // ========================================
 
 if (form) {
+
     form.addEventListener("submit", async function(event) {
 
         event.preventDefault();
@@ -694,23 +828,39 @@ if (form) {
         const category =
             document.getElementById("category").value;
 
+        // VALIDATION
+
         if (
             !description ||
             !Number.isFinite(amount) ||
             amount <= 0
         ) {
-            alert("Please enter a valid description and amount.");
+
+            alert(
+                "Please enter a valid description and amount."
+            );
+
             return;
         }
 
+        // FIND EXISTING TRANSACTION
+
         const existingTransaction = transactions.find(
-            item => Number(item.id) === Number(editingTransactionId)
+            item =>
+                Number(item.id) ===
+                Number(editingTransactionId)
         );
 
+        // PREPARE TRANSACTION DATA
+
         const transactionData = {
+
             title: description,
+
             amount: amount,
+
             category: category,
+
             type: type,
 
             date: existingTransaction
@@ -719,44 +869,72 @@ if (form) {
         };
 
         try {
+
             let response;
 
+            // UPDATE TRANSACTION
+
             if (editingTransactionId !== null) {
+
                 response = await fetch(
                     `${API_URL}/${editingTransactionId}`,
                     {
                         method: "PUT",
-                        credentials: "include",
+
+                        credentials: "same-origin",
+
                         headers: {
                             "Content-Type": "application/json"
                         },
+
                         body: JSON.stringify(transactionData)
                     }
                 );
-            } else {
+
+            }
+
+            // ADD NEW TRANSACTION
+
+            else {
+
                 response = await fetch(API_URL, {
+
                     method: "POST",
-                    credentials: "include",
+
+                    credentials: "same-origin",
+
                     headers: {
                         "Content-Type": "application/json"
                     },
+
                     body: JSON.stringify(transactionData)
                 });
             }
 
+            // CHECK RESPONSE
+
             const result = await response.json();
 
             if (!response.ok) {
+
                 throw new Error(
-                    result.message || "Transaction operation failed"
+                    result.message ||
+                    "Transaction operation failed"
                 );
             }
 
-            alert(
-                editingTransactionId !== null
-                    ? "Transaction updated successfully!"
-                    : "Transaction added successfully!"
-            );
+            // SUCCESS MESSAGE
+
+            if (editingTransactionId !== null) {
+
+                alert("Transaction updated successfully!");
+
+            } else {
+
+                alert("Transaction added successfully!");
+            }
+
+            // RESET FORM
 
             editingTransactionId = null;
 
@@ -765,14 +943,20 @@ if (form) {
             const submitButton =
                 form.querySelector('button[type="submit"]');
 
-            submitButton.textContent = "Add Transaction";
+            submitButton.textContent =
+                "Add Transaction";
+
+            // REFRESH TRANSACTIONS
 
             await loadTransactions();
 
         } catch (error) {
+
             console.error("Transaction error:", error);
 
-            alert("Transaction failed: " + error.message);
+            alert(
+                "Transaction failed: " + error.message
+            );
         }
     });
 }
@@ -783,30 +967,37 @@ if (form) {
 // ========================================
 
 if (transactionList) {
+
     transactionList.addEventListener("click", async function(event) {
 
-        const button = event.target.closest(".delete-btn");
+        const button =
+            event.target.closest(".delete-btn");
 
         if (!button) return;
 
         const id = Number(button.dataset.id);
 
-        if (!confirm("Are you sure you want to delete this transaction?")) {
+        if (!confirm(
+            "Are you sure you want to delete this transaction?"
+        )) {
             return;
         }
 
         try {
+
             const response = await fetch(
                 `${API_URL}/${id}`,
                 {
                     method: "DELETE",
-                    credentials: "include"
+
+                    credentials: "same-origin"
                 }
             );
 
             const result = await response.json();
 
             if (!response.ok) {
+
                 throw new Error(
                     result.message || "Delete failed"
                 );
@@ -817,9 +1008,13 @@ if (transactionList) {
             await loadTransactions();
 
         } catch (error) {
+
             console.error("Delete error:", error);
 
-            alert("Unable to delete transaction: " + error.message);
+            alert(
+                "Unable to delete transaction: " +
+                error.message
+            );
         }
     });
 }
@@ -829,27 +1024,37 @@ if (transactionList) {
 // LOGOUT FUNCTIONALITY
 // ========================================
 
-const logoutBtn = document.getElementById("logoutBtn");
+const logoutBtn =
+    document.getElementById("logoutBtn");
 
 if (logoutBtn) {
+
     logoutBtn.addEventListener("click", async () => {
 
         try {
+
             const response = await fetch(
-                "http://127.0.0.1:5000/api/logout",
+                "/api/logout",
                 {
                     method: "POST",
-                    credentials: "include"
+
+                    credentials: "same-origin"
                 }
             );
 
             if (response.ok) {
+
                 window.location.href = "login.html";
+
             } else {
-                alert("Logout failed. Please try again.");
+
+                alert(
+                    "Logout failed. Please try again."
+                );
             }
 
         } catch (error) {
+
             console.error("Logout error:", error);
 
             alert("Unable to connect to server.");
@@ -863,29 +1068,37 @@ if (logoutBtn) {
 // ========================================
 
 function updateFinancialInsights() {
+
     const insightsElement =
         document.getElementById("financialInsights");
 
     if (!insightsElement) return;
 
     let totalIncome = 0;
+
     let totalExpense = 0;
 
     dashboardTransactions.forEach(transaction => {
 
-        const amount = Number(transaction.amount) || 0;
+        const amount =
+            Number(transaction.amount) || 0;
 
         if (transaction.type === "income") {
+
             totalIncome += amount;
+
         } else if (transaction.type === "expense") {
+
             totalExpense += amount;
         }
     });
 
     if (totalIncome === 0 && totalExpense === 0) {
+
         insightsElement.innerHTML = `
             <p>Start adding transactions to receive financial insights.</p>
         `;
+
         return;
     }
 
@@ -896,23 +1109,33 @@ function updateFinancialInsights() {
     let message = "";
 
     if (totalIncome === 0) {
+
         message =
             "Add income transactions to understand your spending ratio.";
+
     } else if (spendingPercentage <= 50) {
+
         message =
             "Great job! Your expenses are under control. Keep saving!";
+
     } else if (spendingPercentage <= 80) {
+
         message =
             "Your spending is moderate. Try to save more money.";
+
     } else {
+
         message =
             "Warning! Your expenses are high compared to your income. Reduce unnecessary spending.";
     }
 
     insightsElement.innerHTML = `
         <p><strong>Total Income:</strong> ${formatCurrency(totalIncome)}</p>
+
         <p><strong>Total Expenses:</strong> ${formatCurrency(totalExpense)}</p>
+
         <p><strong>Spending Percentage:</strong> ${spendingPercentage.toFixed(1)}%</p>
+
         <p>💡 ${message}</p>
     `;
 }
@@ -923,6 +1146,7 @@ function updateFinancialInsights() {
 // ========================================
 
 function updateCategoryAnalysis() {
+
     const categoryElement =
         document.getElementById("categoryAnalysis");
 
@@ -933,11 +1157,13 @@ function updateCategoryAnalysis() {
     );
 
     if (expenses.length === 0) {
+
         categoryElement.innerHTML = `
             <p class="category-empty">
                 No expenses available. Add an expense to see your analysis.
             </p>
         `;
+
         return;
     }
 
@@ -945,26 +1171,33 @@ function updateCategoryAnalysis() {
 
     expenses.forEach(transaction => {
 
-        const category = transaction.category || "Other";
-        const amount = Number(transaction.amount) || 0;
+        const category =
+            transaction.category || "Other";
+
+        const amount =
+            Number(transaction.amount) || 0;
 
         categoryTotals[category] =
             (categoryTotals[category] || 0) + amount;
     });
 
-    const totalExpense = Object.values(categoryTotals).reduce(
-        (sum, amount) => sum + amount,
-        0
-    );
+    const totalExpense =
+        Object.values(categoryTotals).reduce(
+            (sum, amount) => sum + amount,
+            0
+        );
 
-    const sortedCategories = Object.entries(categoryTotals)
-        .sort((a, b) => b[1] - a[1]);
+    const sortedCategories =
+        Object.entries(categoryTotals)
+            .sort((a, b) => b[1] - a[1]);
 
-    const highestCategory = sortedCategories[0];
+    const highestCategory =
+        sortedCategories[0];
 
     categoryElement.innerHTML = "";
 
-    const summary = document.createElement("p");
+    const summary =
+        document.createElement("p");
 
     summary.className = "category-empty";
 
@@ -979,7 +1212,8 @@ function updateCategoryAnalysis() {
             ? (amount / totalExpense) * 100
             : 0;
 
-        const item = document.createElement("div");
+        const item =
+            document.createElement("div");
 
         item.className = "category-item";
 
@@ -996,7 +1230,8 @@ function updateCategoryAnalysis() {
             <span class="category-percentage"></span>
         `;
 
-        item.querySelector(".category-name").textContent = category;
+        item.querySelector(".category-name").textContent =
+            category;
 
         item.querySelector(".category-amount").textContent =
             formatCurrency(amount);
@@ -1017,6 +1252,7 @@ function updateCategoryAnalysis() {
 // ========================================
 
 function updateExpenseTrendChart() {
+
     const canvas =
         document.getElementById("expenseTrendChart");
 
@@ -1030,34 +1266,46 @@ function updateExpenseTrendChart() {
 
     expenses.forEach(transaction => {
 
-        const category = transaction.category || "Other";
-        const amount = Number(transaction.amount) || 0;
+        const category =
+            transaction.category || "Other";
+
+        const amount =
+            Number(transaction.amount) || 0;
 
         categoryTotals[category] =
             (categoryTotals[category] || 0) + amount;
     });
 
-    const labels = Object.keys(categoryTotals);
-    const values = Object.values(categoryTotals);
+    const labels =
+        Object.keys(categoryTotals);
 
-    const totalExpense = values.reduce(
-        (sum, amount) => sum + amount,
-        0
-    );
+    const values =
+        Object.values(categoryTotals);
 
-    if (window.expenseTrendChart instanceof Chart) {
-        window.expenseTrendChart.destroy();
+    const totalExpense =
+        values.reduce((sum, amount) => sum + amount, 0);
+
+    // Destroy the previous chart before creating a new one.
+
+    if (expenseTrendChart) {
+
+        expenseTrendChart.destroy();
+
+        expenseTrendChart = null;
     }
 
     const ctx = canvas.getContext("2d");
 
-    window.expenseTrendChart = new Chart(ctx, {
+    expenseTrendChart = new Chart(ctx, {
+
         type: "doughnut",
 
         data: {
+
             labels: labels,
 
             datasets: [{
+
                 data: values,
 
                 backgroundColor: [
@@ -1071,19 +1319,27 @@ function updateExpenseTrendChart() {
                 ],
 
                 borderWidth: 3,
+
                 borderColor: "#FFFDF8",
+
                 hoverOffset: 8
             }]
         },
 
         options: {
+
             responsive: true,
+
             maintainAspectRatio: false,
+
             rotation: -90,
+
             circumference: 180,
+
             cutout: "70%",
 
             plugins: {
+
                 legend: {
                     display: true,
                     position: "bottom"
@@ -1092,9 +1348,11 @@ function updateExpenseTrendChart() {
         },
 
         plugins: [{
+
             id: "centerTotal",
 
             afterDraw(chart) {
+
                 const { ctx, chartArea } = chart;
 
                 if (!chartArea) return;
@@ -1106,8 +1364,11 @@ function updateExpenseTrendChart() {
                     chartArea.bottom - 10;
 
                 ctx.save();
+
                 ctx.textAlign = "center";
+
                 ctx.fillStyle = "#17243A";
+
                 ctx.font = "bold 20px DM Sans";
 
                 ctx.fillText(
@@ -1123,7 +1384,6 @@ function updateExpenseTrendChart() {
 }
 
 
-
 // ========================================
 // MONTHLY FILTER EVENT
 // ========================================
@@ -1132,7 +1392,8 @@ const monthFilter =
     document.getElementById("monthFilter");
 
 if (monthFilter) {
-    monthFilter.addEventListener("change", function () {
+
+    monthFilter.addEventListener("change", function() {
 
         localStorage.setItem(
             "fintrack_selected_month",
@@ -1140,10 +1401,10 @@ if (monthFilter) {
         );
 
         updateDashboard();
+
         loadMonthlyBudget();
     });
 }
-
 
 
 // ========================================
@@ -1154,7 +1415,11 @@ const saveBudgetBtn =
     document.getElementById("saveBudgetBtn");
 
 if (saveBudgetBtn) {
-    saveBudgetBtn.addEventListener("click", saveBudget);
+
+    saveBudgetBtn.addEventListener(
+        "click",
+        saveBudget
+    );
 }
 
 
@@ -1165,16 +1430,28 @@ if (saveBudgetBtn) {
 let savingsGoals = [];
 
 try {
+
     savingsGoals = JSON.parse(
         localStorage.getItem("fintrack_savings_goals")
     ) || [];
+
 } catch (error) {
-    console.error("Unable to load savings goals:", error);
+
+    console.error(
+        "Unable to load savings goals:",
+        error
+    );
+
     savingsGoals = [];
 }
 
 
+// ========================================
+// SAVE SAVINGS GOALS
+// ========================================
+
 function saveSavingsGoals() {
+
     localStorage.setItem(
         "fintrack_savings_goals",
         JSON.stringify(savingsGoals)
@@ -1182,7 +1459,9 @@ function saveSavingsGoals() {
 }
 
 
-// Create a new savings goal
+// ========================================
+// CREATE A NEW SAVINGS GOAL
+// ========================================
 
 const savingsGoalForm =
     document.getElementById("savingsGoalForm");
@@ -1191,68 +1470,88 @@ const savingsGoalsContainer =
     document.getElementById("savingsGoalsContainer");
 
 if (savingsGoalForm) {
-    savingsGoalForm.addEventListener("submit", function (event) {
 
-        event.preventDefault();
+    savingsGoalForm.addEventListener(
+        "submit",
+        function(event) {
 
-        const name =
-            document.getElementById("goalName").value.trim();
+            event.preventDefault();
 
-        const target =
-            Number(document.getElementById("goalTarget").value);
+            const name =
+                document.getElementById("goalName").value.trim();
 
-        const saved =
-            Number(document.getElementById("goalSaved").value);
+            const target =
+                Number(document.getElementById("goalTarget").value);
 
-        if (
-            !name ||
-            !Number.isFinite(target) ||
-            !Number.isFinite(saved) ||
-            target <= 0 ||
-            saved < 0 ||
-            saved > target
-        ) {
-            alert("Please enter valid goal details. Saved amount cannot exceed the target.");
-            return;
+            const saved =
+                Number(document.getElementById("goalSaved").value);
+
+            if (
+                !name ||
+                !Number.isFinite(target) ||
+                !Number.isFinite(saved) ||
+                target <= 0 ||
+                saved < 0 ||
+                saved > target
+            ) {
+
+                alert(
+                    "Please enter valid goal details. Saved amount cannot exceed the target."
+                );
+
+                return;
+            }
+
+            const goal = {
+
+                id: Date.now(),
+
+                name: name,
+
+                target: target,
+
+                saved: saved
+            };
+
+            savingsGoals.push(goal);
+
+            saveSavingsGoals();
+
+            displaySavingsGoals();
+
+            savingsGoalForm.reset();
+
+            document.getElementById("goalSaved").value = 0;
+
+            alert("Savings goal created successfully!");
         }
-
-        const goal = {
-            id: Date.now(),
-            name: name,
-            target: target,
-            saved: saved
-        };
-
-        savingsGoals.push(goal);
-
-        saveSavingsGoals();
-        displaySavingsGoals();
-
-        savingsGoalForm.reset();
-
-        document.getElementById("goalSaved").value = 0;
-
-        alert("Savings goal created successfully!");
-    });
+    );
 }
 
 
-// Display savings goals
+// ========================================
+// DISPLAY SAVINGS GOALS
+// ========================================
 
 function displaySavingsGoals() {
+
     if (!savingsGoalsContainer) return;
 
     savingsGoalsContainer.innerHTML = "";
 
     const totalGoals = savingsGoals.length;
 
-    const totalTarget = savingsGoals.reduce(
-        (sum, goal) => sum + Number(goal.target), 0
-    );
+    const totalTarget =
+        savingsGoals.reduce(
+            (sum, goal) => sum + Number(goal.target),
+            0
+        );
 
-    const totalSaved = savingsGoals.reduce(
-        (sum, goal) => sum + Number(goal.saved), 0
-    );
+    const totalSaved =
+        savingsGoals.reduce(
+            (sum, goal) => sum + Number(goal.saved),
+            0
+        );
 
     const totalGoalsElement =
         document.getElementById("totalSavingsGoals");
@@ -1278,15 +1577,17 @@ function displaySavingsGoals() {
     }
 
     if (savingsGoals.length === 0) {
+
         savingsGoalsContainer.innerHTML = `
             <p class="savings-empty">
                 Create your first savings goal to get started.
             </p>
         `;
+
         return;
     }
 
-    savingsGoals.forEach(function (goal) {
+    savingsGoals.forEach(function(goal) {
 
         const percentage = Math.min(
             (goal.saved / goal.target) * 100,
@@ -1298,9 +1599,11 @@ function displaySavingsGoals() {
             0
         );
 
-        const isCompleted = goal.saved >= goal.target;
+        const isCompleted =
+            goal.saved >= goal.target;
 
-        const goalCard = document.createElement("div");
+        const goalCard =
+            document.createElement("div");
 
         goalCard.className = "savings-goal-card";
 
@@ -1308,7 +1611,9 @@ function displaySavingsGoals() {
             <h3 class="goal-name"></h3>
 
             <p class="goal-target"></p>
+
             <p class="goal-saved"></p>
+
             <p class="goal-remaining"></p>
 
             <div class="savings-progress-track">
@@ -1364,33 +1669,46 @@ function displaySavingsGoals() {
             goalCard.querySelector(".delete-goal-btn");
 
         if (isCompleted) {
+
             status.textContent =
                 "🎉 Congratulations! Goal Achieved!";
 
             addButton.disabled = true;
-            addButton.textContent = "Goal Completed";
+
+            addButton.textContent =
+                "Goal Completed";
 
         } else {
+
             status.textContent =
                 `Keep saving! ${formatCurrency(remaining)} remaining.`;
 
-            addButton.addEventListener("click", function () {
-                addSavings(goal.id);
-            });
+            addButton.addEventListener(
+                "click",
+                function() {
+                    addSavings(goal.id);
+                }
+            );
         }
 
-        deleteButton.addEventListener("click", function () {
-            deleteSavingsGoal(goal.id);
-        });
+        deleteButton.addEventListener(
+            "click",
+            function() {
+                deleteSavingsGoal(goal.id);
+            }
+        );
 
         savingsGoalsContainer.appendChild(goalCard);
     });
 }
 
 
-// Add money to an existing savings goal
+// ========================================
+// ADD MONEY TO A SAVINGS GOAL
+// ========================================
 
 function addSavings(goalId) {
+
     const goal = savingsGoals.find(
         item => item.id === goalId
     );
@@ -1398,7 +1716,9 @@ function addSavings(goalId) {
     if (!goal) return;
 
     const input = prompt(
-        `Goal: ${goal.name}\nRemaining: ${formatCurrency(goal.target - goal.saved)}\n\nEnter the amount you want to save:`
+        `Goal: ${goal.name}\n` +
+        `Remaining: ${formatCurrency(goal.target - goal.saved)}\n\n` +
+        "Enter the amount you want to save:"
     );
 
     if (input === null) return;
@@ -1410,27 +1730,37 @@ function addSavings(goalId) {
         !Number.isFinite(amount) ||
         amount <= 0
     ) {
+
         alert("Please enter a valid amount.");
+
         return;
     }
 
     if (goal.saved + amount > goal.target) {
-        alert("This amount exceeds your remaining goal amount.");
+
+        alert(
+            "This amount exceeds your remaining goal amount."
+        );
+
         return;
     }
 
     goal.saved += amount;
 
     saveSavingsGoals();
+
     displaySavingsGoals();
 
     alert("Savings added successfully!");
 }
 
 
-// Delete a savings goal
+// ========================================
+// DELETE A SAVINGS GOAL
+// ========================================
 
 function deleteSavingsGoal(goalId) {
+
     const confirmDelete = confirm(
         "Are you sure you want to delete this savings goal?"
     );
@@ -1442,6 +1772,7 @@ function deleteSavingsGoal(goalId) {
     );
 
     saveSavingsGoals();
+
     displaySavingsGoals();
 
     alert("Savings goal deleted successfully!");
@@ -1456,6 +1787,7 @@ const currencySelect =
     document.getElementById("currencySelect");
 
 function loadCurrencyPreference() {
+
     const savedCurrency =
         localStorage.getItem("fintrack_currency") || "INR";
 
@@ -1465,19 +1797,27 @@ function loadCurrencyPreference() {
 }
 
 if (currencySelect) {
-    currencySelect.addEventListener("change", function () {
 
-        localStorage.setItem(
-            "fintrack_currency",
-            currencySelect.value
-        );
+    currencySelect.addEventListener(
+        "change",
+        function() {
 
-        updateDashboard();
-        displayTransactions();
-        displaySavingsGoals();
+            localStorage.setItem(
+                "fintrack_currency",
+                currencySelect.value
+            );
 
-        alert("Currency preference updated successfully!");
-    });
+            updateDashboard();
+
+            displayTransactions();
+
+            displaySavingsGoals();
+
+            alert(
+                "Currency preference updated successfully!"
+            );
+        }
+    );
 }
 
 
@@ -1496,64 +1836,86 @@ const exportTransactionsBtn =
     document.getElementById("exportTransactionsBtn");
 
 if (exportTransactionsBtn) {
-    exportTransactionsBtn.addEventListener("click", function () {
 
-        if (transactions.length === 0) {
-            alert("No transactions available to export!");
-            return;
+    exportTransactionsBtn.addEventListener(
+        "click",
+        function() {
+
+            if (transactions.length === 0) {
+
+                alert(
+                    "No transactions available to export!"
+                );
+
+                return;
+            }
+
+            const headers = [
+                "Description",
+                "Amount",
+                "Type",
+                "Category",
+                "Date"
+            ];
+
+            const rows = transactions.map(
+                transaction => [
+                    transaction.title,
+                    transaction.amount,
+                    transaction.type,
+                    transaction.category,
+                    transaction.date
+                ]
+            );
+
+            const csvContent = [
+                headers,
+                ...rows
+            ].map(row =>
+
+                row.map(value =>
+                    `"${String(value ?? "").replace(/"/g, '""')}"`
+                ).join(",")
+
+            ).join("\n");
+
+            const blob = new Blob(
+                ["\uFEFF" + csvContent],
+                {
+                    type: "text/csv;charset=utf-8;"
+                }
+            );
+
+            const url =
+                URL.createObjectURL(blob);
+
+            const link =
+                document.createElement("a");
+
+            link.href = url;
+
+            link.download =
+                "FinTrack_Transactions.csv";
+
+            document.body.appendChild(link);
+
+            link.click();
+
+            document.body.removeChild(link);
+
+            URL.revokeObjectURL(url);
+
+            alert(
+                "Transactions exported successfully!"
+            );
         }
-
-        const headers = [
-            "Description",
-            "Amount",
-            "Type",
-            "Category",
-            "Date"
-        ];
-
-        const rows = transactions.map(transaction => [
-            transaction.title,
-            transaction.amount,
-            transaction.type,
-            transaction.category,
-            transaction.date
-        ]);
-
-        const csvContent = [
-            headers,
-            ...rows
-        ].map(row =>
-            row.map(value =>
-                `"${String(value ?? "").replace(/"/g, '""')}"`
-            ).join(",")
-        ).join("\n");
-
-        const blob = new Blob(
-            ["\uFEFF" + csvContent],
-            { type: "text/csv;charset=utf-8;" }
-        );
-
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.download = "FinTrack_Transactions.csv";
-
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        URL.revokeObjectURL(url);
-
-        alert("Transactions exported successfully!");
-    });
+    );
 }
 
 
 // ========================================
 // START FINTRACK APPLICATION
 // ========================================
-
 
 async function startApp() {
 
@@ -1572,11 +1934,15 @@ async function startApp() {
 }
 
 
-// Display saved savings goals
+// ========================================
+// DISPLAY SAVED SAVINGS GOALS
+// ========================================
 
 displaySavingsGoals();
 
 
-// Start the application
+// ========================================
+// START APPLICATION
+// ========================================
 
 startApp();
