@@ -1,0 +1,341 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+    --navy: #101d30;
+    --navy-light: #1d2c43;
+    --gold: #c8a261;
+    --gold-light: #e0bd7c;
+    --cream: #f5f3ee;
+    --white: #ffffff;
+    --text: #263850;
+    --muted: #8795a9;
+    --border: #e8e5df;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    background: var(--cream);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 30px;
+}
+
+.auth-wrapper {
+    width: 100%;
+    max-width: 1100px;
+    min-height: 680px;
+    background: var(--white);
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    border-radius: 24px;
+    overflow: hidden;
+    border: 1px solid #e9e5dc;
+    box-shadow: 0 25px 70px rgba(16, 29, 48, 0.10);
+    animation: appear 0.7s ease;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(15px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* BRAND PANEL */
+
+.brand-panel {
+    background: var(--navy);
+    padding: 48px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    color: white;
+}
+
+.brand-panel::before {
+    content: "";
+    position: absolute;
+    width: 360px;
+    height: 360px;
+    border: 1px solid rgba(200,162,97,0.15);
+    border-radius: 50%;
+    top: 38%;
+    left: -180px;
+}
+
+.brand-panel::after {
+    content: "";
+    position: absolute;
+    width: 250px;
+    height: 250px;
+    border: 1px solid rgba(200,162,97,0.12);
+    border-radius: 50%;
+    bottom: -90px;
+    right: -80px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    position: relative;
+    z-index: 1;
+}
+
+.brand-icon {
+    width: 48px;
+    height: 48px;
+    background: var(--gold);
+    color: var(--navy);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 14px;
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+}
+
+.brand-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.brand-tag {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--gold-light);
+    margin-top: 3px;
+}
+
+.brand-content {
+    position: relative;
+    z-index: 1;
+}
+
+.brand-content .eyebrow {
+    color: var(--gold);
+    letter-spacing: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+.brand-content h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 48px;
+    line-height: 1.2;
+    font-weight: 600;
+    margin-bottom: 22px;
+}
+
+.brand-content p {
+    color: #b7c3d4;
+    line-height: 1.9;
+    max-width: 380px;
+    font-size: 14px;
+}
+
+.brand-footer {
+    color: #93a0b4;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    position: relative;
+    z-index: 1;
+}
+
+/* FORM PANEL */
+
+.form-panel {
+    padding: 65px 70px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.form-panel .eyebrow {
+    color: #b08a4f;
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    font-weight: 700;
+    margin-bottom: 15px;
+}
+
+.form-panel h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 37px;
+    color: var(--navy);
+    margin-bottom: 12px;
+    font-weight: 600;
+}
+
+.form-subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 32px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 9px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 14px 16px;
+    background: #fcfbf9;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--navy);
+    font-size: 14px;
+    outline: none;
+    transition: 0.25s;
+}
+
+.form-group input::placeholder {
+    color: #a4adba;
+}
+
+.form-group input:focus {
+    border-color: var(--gold);
+    background: white;
+    box-shadow: 0 0 0 3px rgba(200,162,97,0.10);
+}
+
+.password-wrapper {
+    position: relative;
+}
+
+.password-wrapper input {
+    padding-right: 70px;
+}
+
+.toggle-password {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #a17d42;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.auth-button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 7px;
+    background: var(--navy);
+    color: white;
+    border: 1px solid var(--navy);
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.auth-button:hover {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--navy);
+    transform: translateY(-1px);
+}
+
+.auth-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.auth-switch {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 25px;
+}
+
+.auth-switch a {
+    color: #a17d42;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.auth-switch a:hover {
+    text-decoration: underline;
+}
+
+.auth-message {
+    margin-top: 15px;
+    font-size: 13px;
+    text-align: center;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 850px) {
+    body {
+        padding: 18px;
+    }
+
+    .auth-wrapper {
+        grid-template-columns: 1fr;
+        max-width: 500px;
+    }
+
+    .brand-panel {
+        padding: 30px;
+        min-height: 300px;
+    }
+
+    .brand-content h1 {
+        font-size: 35px;
+    }
+
+    .brand-footer {
+        margin-top: 30px;
+    }
+
+    .form-panel {
+        padding: 40px 30px;
+    }
+}
+
+@media (max-width: 480px) {
+    .brand-panel {
+        min-height: 250px;
+    }
+
+    .brand-content h1 {
+        font-size: 30px;
+    }
+
+    .form-panel h2 {
+        font-size: 30px;
+    }
+}
