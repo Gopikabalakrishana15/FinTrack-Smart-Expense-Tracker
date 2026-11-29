@@ -498,11 +498,19 @@ function updateDashboard() {
 
                 if (!transaction.date) return false;
 
-                // Extract YYYY-MM directly to avoid
-                // timezone-related date changes.
+                // API dates may be ISO strings or HTTP date strings
+                // such as "Sun, 29 Nov 2026 00:00:00 GMT".
+                // Parse the date and compare its UTC year/month.
+
+                const parsedDate = new Date(transaction.date);
+
+                if (Number.isNaN(parsedDate.getTime())) {
+                    return false;
+                }
 
                 const transactionMonth =
-                    String(transaction.date).slice(0, 7);
+                    parsedDate.getUTCFullYear() + "-" +
+                    String(parsedDate.getUTCMonth() + 1).padStart(2, "0");
 
                 return transactionMonth === selectedMonth;
             }
